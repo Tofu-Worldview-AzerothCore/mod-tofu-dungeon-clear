@@ -88,6 +88,8 @@ public:
         std::uint8_t requeues = 0;      // times put back after falling out of the queue
         std::uint32_t invitedMs = 0;    // how long the current invite has gone unanswered
         std::uint32_t portRetryMs = 0;  // countdown to the next fallback accept
+        bool world = false;             // Tofu: a random bot out of the world, not a pool character
+        bool entered = false;           // Tofu: has been inside the match
     };
 
     // Record an intent. `player` is the queuing player (the group leader for a
@@ -139,6 +141,12 @@ public:
 
     std::string StatusLine() const;
 
+    // Tofu: the player is gone. If the match is running and another real player without a fill of their own is in it,
+    // the fill carries on for that player, so the sides stay even. False = nobody to hand it to.
+    bool HandOver();
+    // Tofu: the instance this fill keeps even, 0 before the player is inside.
+    std::uint32_t InstanceId() const { return _stage == Stage::InBattle ? _bgInstanceId : 0; }
+
 private:
     DcBgQueueFillJob() = default;
 
@@ -157,6 +165,23 @@ private:
     // Re-run the queue while a bot of ours sits in it uninvited.
     void TickNudge(std::uint32_t diff);
     void TickReleasing();
+
+    // ---- Tofu: world bots, tiers, and gradual even growth ----------------
+    // Every free random bot of the bracket rolls to join; the ones that do go to _volunteers.
+    void RollWorldBots(std::uint32_t mapId);
+    bool IsFreeWorldBot(Player* bot) const;
+    // Seat a volunteer in `slot` (a healer in a healer seat when there is one). False when none is left.
+    bool SeatVolunteer(Slot& slot);
+    void AppendSlots(std::vector<DcBgQueueFillPlanner::Slot> const& planned);
+    // A world bot that could not be used: give its seat to a pool bot.
+    void ReplaceWorldBot(Slot& slot, std::string const& reason);
+    bool LogoutOf(Slot const& slot) const;
+    // Keep both sides the same size and let them grow.
+    void TickGrowth(std::uint32_t diff);
+    // Everyone on `side` of `bg`: invited, inside, or a bot on its way.
+    std::uint32_t CountSide(Battleground* bg, std::uint8_t side, std::uint32_t* healers) const;
+    // The average item level of `side` so far, 0 when nobody is on it.
+    double SideItemLevel(std::uint8_t side) const;
 
     void TickSlotClaiming(std::size_t i, std::uint32_t& loginsStarted);
     void TickSlotLoggingIn(Slot& slot);
@@ -223,6 +248,12 @@ private:
     std::vector<ObjectGuid> _avoidGuids;  // this player's previous fill
 
     std::vector<Slot> _slots;
+    // Tofu
+    std::vector<ObjectGuid> _volunteers[DcBgQueueFillPlanner::kTeams];
+    bool _gradual = false;
+    std::uint32_t _finalSize = 0;     // what both sides grow to, 0 until the match exists
+    std::uint32_t _growthInMs = 0;    // until the next growth step
+    std::uint32_t _growthHoldMs = 0;  // pause after a step the pool could not fill
 
     Stage _stage = Stage::Observed;
     std::uint32_t _stageMs = 0;

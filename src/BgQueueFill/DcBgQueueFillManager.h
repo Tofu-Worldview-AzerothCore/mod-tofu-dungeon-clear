@@ -71,6 +71,11 @@ public:
 
     std::size_t SettingUpCount() const;
 
+    // Tofu: has this player a fill of their own?
+    bool HasFill(ObjectGuid player) const { return JobFor(player) != nullptr; }
+    // Tofu: is `job` the first fill playing in `instanceId`? Only that one keeps the match even.
+    bool LeadsInstance(DcBgQueueFillJob const* job, std::uint32_t instanceId) const;
+
     // Held by a live fill, or waiting here to be logged out.
     bool IsClaimed(ObjectGuid guid) const;
 

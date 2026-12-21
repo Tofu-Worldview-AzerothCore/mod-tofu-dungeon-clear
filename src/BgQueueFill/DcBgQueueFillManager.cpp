@@ -278,7 +278,7 @@ void DcBgQueueFillManager::OnPlayerLogout(Player* player)
         return;
     ForgetDeferred(player->GetGUID());
     for (auto const& job : _jobs)
-        if (job->PlayerGuid() == player->GetGUID())
+        if (job->PlayerGuid() == player->GetGUID() && !job->HandOver())  // Tofu: another player may take it over
             job->Release("player logged out");
 }
 
@@ -289,6 +289,15 @@ std::size_t DcBgQueueFillManager::SettingUpCount() const
         if (job->IsSettingUp())
             ++n;
     return n;
+}
+
+// Tofu
+bool DcBgQueueFillManager::LeadsInstance(DcBgQueueFillJob const* job, std::uint32_t instanceId) const
+{
+    for (auto const& other : _jobs)
+        if (other->InstanceId() == instanceId)
+            return other.get() == job;
+    return true;
 }
 
 bool DcBgQueueFillManager::IsClaimed(ObjectGuid guid) const
@@ -514,12 +523,15 @@ void DcBgQueueFillManager::TickDeferred(std::uint32_t diff)
 
 void DcBgQueueFillManager::WarnOnConflictingConfig() const
 {
+    // Tofu: with RandomBotJoinBattlegrounds at 0 random bots queue by themselves only for arenas.
+    if (!sPlayerbotAIConfig.RandomBotJoinBattlegrounds)
+        return;
     if (!DC_PB_CONFIG(RandomBotJoinBG, randomBotJoinBG) && !DC_PB_CONFIG(RandomBotAutoJoinBG, randomBotAutoJoinBG))
         return;
     LOG_WARN("playerbots.dungeonclear",
              "BGQUEUEFILL is on while Playerbots.RandomBotJoinBG={} / RandomBotAutoJoinBG={}: random "
              "bots queue themselves into battlegrounds independently and will double-fill matches. "
-             "Set both to 0.",
+             "Set Playerbots.RandomBotJoinBattlegrounds to 0.",
              DC_PB_CONFIG(RandomBotJoinBG, randomBotJoinBG) ? 1 : 0, DC_PB_CONFIG(RandomBotAutoJoinBG, randomBotAutoJoinBG) ? 1 : 0);
 }
 

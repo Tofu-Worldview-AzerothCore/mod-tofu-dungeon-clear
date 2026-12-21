@@ -11,6 +11,7 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotFactory.h"
+#include "TofuGearTiers.h"
 #include "Playerbots.h"
 #include "Util/DcPlayerbotsConfig.h"
 
@@ -70,8 +71,13 @@ namespace DcBotProvisioning
     }
 
     void Roll(Player* bot, std::uint32_t level, std::uint32_t quality,
-              std::uint32_t gearScoreLimit, int specNo)
+              std::uint32_t gearScoreLimit, int specNo, std::uint32_t tofuTier)
     {
+        // Tofu: the factory reads the tier only when it is built with the default quality (0).
+        TofuGearTiers::ScopedTier const scopedTier(bot, tofuTier);
+        if (tofuTier)
+            quality = gearScoreLimit = 0;
+
         // Full roll at the target level first (Randomize includes GiveLevel and
         // re-picks talents), then force the role spec and re-gear for it — the
         // same sequence the `talents spec` chat command uses.
@@ -99,7 +105,8 @@ namespace DcBotProvisioning
             // this second pass every spec-forced bot (i.e. every tank and healer in
             // a test run) fights with no enchants and empty sockets. Cheap relative
             // to Randomize, and it only touches what is currently equipped.
-            if (bot->GetLevel() >= DC_PB_CONFIG(MinEnchantingBotLevel, minEnchantingBotLevel))
+            if (bot->GetLevel() >= DC_PB_CONFIG(MinEnchantingBotLevel, minEnchantingBotLevel) &&
+                (!tofuTier || TofuGearTiers::AllowsEnchants(tofuTier)))  // Tofu: low tiers get none
                 factory.ApplyEnchantAndGemsNew();
         }
         if (bot->getClass() == CLASS_HUNTER)

@@ -2064,3 +2064,57 @@ DungeonClear.BgQueueFill.GearQuality = 0
 #
 
 DungeonClear.BgQueueFill.LogoutOnRelease = 1
+
+#
+#   TOFU: how this server fills battlegrounds (all read live; .reload config applies a change to the next fill)
+#
+#   Set Playerbots.RandomBotJoinBG = 1 and Playerbots.RandomBotJoinBattlegrounds = 0 with this: random bots then queue by themselves only for arenas, and this fill brings them into battlegrounds.
+#
+
+#
+#    DungeonClear.BgQueueFill.WorldBots
+#    DungeonClear.BgQueueFill.WorldBotChance
+#        1 = when a player queues, every free random bot in the player's bracket rolls WorldBotChance percent to want in. Those that do take seats before any pool bot, keep their own level and gear, and go back to where they stood after the match. Free means: alive, out of combat, not grouped, not flying a taxi, not in an instance or another queue, and not a ganker on a hunt. One that finds no seat at the start is kept as a later joiner.
+#        Default: 1 / 75
+#
+
+DungeonClear.BgQueueFill.WorldBots = 1
+DungeonClear.BgQueueFill.WorldBotChance = 75
+
+#
+#    DungeonClear.BgQueueFill.GearTiers
+#        1 = gear pool bots by the random bots' tiers 1 to 5 (Playerbots.TofuGearTiers.Weights and Tier1 to Tier5, also used while TofuGearTiers.Enable is 0), in place of GearIlvl and GearQuality.
+#        Default: 1
+#
+
+DungeonClear.BgQueueFill.GearTiers = 1
+
+#
+#    DungeonClear.BgQueueFill.GearEqualizer
+#        1 = each new pool bot's tier leans high when its side has the lower average item level and low when it has the higher one (everyone on the side counts, players too). 0 = plain rolls. Needs GearTiers = 1.
+#        Default: 0
+#
+
+DungeonClear.BgQueueFill.GearEqualizer = 0
+
+#
+#    DungeonClear.BgQueueFill.GradualFill
+#        1 = fill both sides only to the battleground's minimum, let the match start, then add one bot to each side at a time. Whenever one side has more than the other, a player or bot joining or leaving included, the smaller side gets a bot at once. 0 = fill to the maximum as fast as possible.
+#        Default: 1
+#
+#    DungeonClear.BgQueueFill.FullGameChance
+#    DungeonClear.BgQueueFill.FinalSizeMinPct
+#        FullGameChance percent of matches grow to the maximum; the others stop at a random size of at least FinalSizeMinPct percent of it.
+#        Default: 50 / 60
+#
+#    DungeonClear.BgQueueFill.JoinIntervalMinSec
+#    DungeonClear.BgQueueFill.JoinIntervalMaxSec
+#        Random seconds between two growth steps. A step adds one bot to each side per ten seats of the maximum (1 in Warsong Gulch, 4 in Alterac Valley).
+#        Default: 10 / 30
+#
+
+DungeonClear.BgQueueFill.GradualFill = 1
+DungeonClear.BgQueueFill.FullGameChance = 50
+DungeonClear.BgQueueFill.FinalSizeMinPct = 60
+DungeonClear.BgQueueFill.JoinIntervalMinSec = 10
+DungeonClear.BgQueueFill.JoinIntervalMaxSec = 30

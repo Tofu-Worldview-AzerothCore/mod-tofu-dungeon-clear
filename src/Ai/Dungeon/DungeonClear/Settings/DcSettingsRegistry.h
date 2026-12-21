@@ -867,6 +867,16 @@ inline constexpr DcSettingDef kDcSettings[] =
     { "BgQueueFill.GearIlvl",        DcType::UInt,   0,  0, 100000, false },
     { "BgQueueFill.GearQuality",     DcType::UInt,   0,  0,      7, false },
     { "BgQueueFill.LogoutOnRelease", DcType::Bool,   1,  0,      1, false },
+    // Tofu: world bots, gear tiers, the equalizer, and gradual even growth — see the conf.dist.
+    { "BgQueueFill.WorldBots",          DcType::Bool,  1,  0,   1, false },
+    { "BgQueueFill.WorldBotChance",     DcType::UInt, 75,  0, 100, false },
+    { "BgQueueFill.GearTiers",          DcType::Bool,  1,  0,   1, false },
+    { "BgQueueFill.GearEqualizer",      DcType::Bool,  0,  0,   1, false },
+    { "BgQueueFill.GradualFill",        DcType::Bool,  1,  0,   1, false },
+    { "BgQueueFill.FinalSizeMinPct",    DcType::UInt, 60,  0, 100, false },
+    { "BgQueueFill.FullGameChance",     DcType::UInt, 50,  0, 100, false },
+    { "BgQueueFill.JoinIntervalMinSec", DcType::UInt, 10,  1, 600, false },
+    { "BgQueueFill.JoinIntervalMaxSec", DcType::UInt, 30,  1, 600, false },
 
     // Server-only (not overridable from the addon).
     { "AsyncPathfinding",      DcType::Bool,   1,   0,   1,  false },
