@@ -2066,7 +2066,7 @@ DungeonClear.BgQueueFill.GearQuality = 0
 DungeonClear.BgQueueFill.LogoutOnRelease = 1
 
 #
-#   TOFU: how this server fills battlegrounds (all read live; .reload config applies a change to the next fill)
+#   Tofu Worldview fork: how battlegrounds are filled (all read live; .reload config applies a change to the next fill)
 #
 #   Set Playerbots.RandomBotJoinBG = 1 and Playerbots.RandomBotJoinBattlegrounds = 0 with this: random bots then queue by themselves only for arenas, and this fill brings them into battlegrounds.
 #
