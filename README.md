@@ -10,7 +10,7 @@ Fork of [mod-dungeon-clear](https://github.com/jrad7/mod-dungeon-clear) by Jared
 
 ## Install
 
-Clone into `modules/` of your AzerothCore source, re-run CMake, and rebuild. Copy `conf/mod_dungeon_clear.conf.dist` to `mod_dungeon_clear.conf`.
+Clone into your AzerothCore source: `git clone https://github.com/Tofu-Worldview-AzerothCore/mod-tofu-dungeon-clear modules/mod-dungeon-clear`, re-run CMake, and rebuild. Copy `conf/mod_dungeon_clear.conf.dist` to `mod_dungeon_clear.conf`.
 
 Requires the [Tofu Worldview fork of mod-playerbots](https://github.com/Tofu-Worldview-AzerothCore/mod-playerbots). Party dungeons need [mod-autonomous-altbots](https://github.com/Tofu-Worldview-AzerothCore/mod-autonomous-altbots).
 
