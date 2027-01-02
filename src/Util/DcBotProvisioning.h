@@ -15,11 +15,8 @@ class Player;
 // spec and gear ceiling.
 //
 // Extracted from DcTestRunJob so the RDF instant fill rolls its bots through
-// exactly the same sequence a `.dc test` bot goes through. The sequence is
-// order-sensitive in three places that each cost a live run to find (the spec
-// re-gear dropping enchants, the re-gear swapping the ranged weapon out from
-// under its ammo, the equipped set surviving a tightened gear ceiling), so a
-// second copy of it in a second subsystem would drift.
+// exactly the same sequence a `.dc test` bot goes through, and a second copy of
+// it in a second subsystem would drift.
 //
 // Callers keep their own spec-resolution policy, failure handling and logging:
 // a test run treats an unresolvable tank spec as a fatal setup failure, while a
@@ -40,9 +37,9 @@ namespace DcBotProvisioning
     // ClearEverything() drags in a level/talent/skill reset we do not want here.
     void StripEquipment(Player* bot);
 
-    // The one heavyweight factory pass: strip, full Randomize at `level`, force
-    // `specNo` (-1 = keep the random roll) and re-gear/re-glyph/re-enchant for
-    // it, then pet and ammo, then ResetStrategies.
+    // The one heavyweight factory pass: strip, full Randomize at `level` with
+    // `specNo` forced (-1 = keep the random roll), then a low-level hunter's pet
+    // and ResetStrategies.
     //
     // Costs one PlayerbotFactory::Randomize, so the caller must have claimed
     // DcProvisionBudget::Take() for this tick before calling.
