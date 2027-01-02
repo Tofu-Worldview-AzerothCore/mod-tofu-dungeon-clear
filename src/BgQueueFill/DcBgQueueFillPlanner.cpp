@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <map>
 
+#include "BgQueueFill/TofuBgFillRules.h"
 #include "DungeonQueueFill/DcDungeonQueueFillPlanner.h"
 
 namespace DcBgQueueFillPlanner
@@ -89,17 +90,6 @@ namespace DcBgQueueFillPlanner
         return (maxPerTeam + kSeatsPerHealer - 1) / kSeatsPerHealer;
     }
 
-    std::pair<std::uint32_t, std::uint32_t> LevelWindow(Request const& req)
-    {
-        std::uint32_t const bmin = req.bracketMinLevel;
-        std::uint32_t const bmax = std::max(req.bracketMinLevel, req.bracketMaxLevel);
-        std::uint32_t const pl = std::clamp(req.playerLevel, bmin, bmax);
-
-        std::uint32_t const lo = std::max(bmin, pl > req.levelSpread ? pl - req.levelSpread : 0u);
-        std::uint32_t const hi = std::min(bmax, pl + req.levelSpread);
-        return {lo, hi};
-    }
-
     Result Plan(Request const& req)
     {
         Result r;
@@ -150,8 +140,6 @@ namespace DcBgQueueFillPlanner
             return r;
         }
 
-        auto const [lo, hi] = LevelWindow(req);
-
         // A different stream from the pool-character draw the job runs off
         // the same seed, so which class lands where is not a tell for which
         // character was picked.
@@ -169,7 +157,8 @@ namespace DcBgQueueFillPlanner
             perSide[t].reserve(r.planned[t]);
             for (std::uint32_t i = 0; i < r.planned[t]; ++i)
             {
-                std::uint32_t const level = lo + NextRand(state) % (hi - lo + 1);
+                std::uint32_t const level = TofuBgFillRules::RollLevel(req.bracketMinLevel, req.bracketMaxLevel,
+                                                                       req.centerLevel, req.levelHalfLife, state);
                 char const* role = IsHealerSeat(i, r.planned[t], healers) ? "heal" : "dps";
                 Slot s = Draw(role, RosterFor(level), used, req.avoidClasses, state);
                 s.team = t;

@@ -46,7 +46,7 @@ namespace
         req.maxPerTeam = t.max;
         req.bracketMinLevel = 80;
         req.bracketMaxLevel = 80;
-        req.playerLevel = 80;
+        req.centerLevel = 80;
         req.playerTeam = kTeamAlliance;
         req.sides[kTeamAlliance].humansQueued = 1;
         req.seed = seed;
@@ -327,55 +327,25 @@ namespace
             EXPECT_EQ(80u, s.level);
     }
 
-    TEST(DcBgQueueFillPlanner, LowerBracketLevelsStayInTheWindow)
-    {
-        struct Case
-        {
-            std::uint32_t bmin, bmax, player, lo, hi;
-        };
-        Case const cases[] = {
-            {20, 29, 20, 20, 22},   // bracket floor
-            {20, 29, 29, 27, 29},   // bracket ceiling
-            {20, 29, 24, 22, 26},   // middle
-            {10, 19, 19, 17, 19},   // the plan's "level 19 gets 17-19"
-            {51, 60, 55, 53, 57},
-        };
-        for (Case const& c : cases)
-        {
-            SCOPED_TRACE(std::to_string(c.bmin) + "-" + std::to_string(c.bmax) + " @" +
-                         std::to_string(c.player));
-            Request req = SoloAt80(kAB);
-            req.bracketMinLevel = c.bmin;
-            req.bracketMaxLevel = c.bmax;
-            req.playerLevel = c.player;
-            auto const [lo, hi] = LevelWindow(req);
-            EXPECT_EQ(c.lo, lo);
-            EXPECT_EQ(c.hi, hi);
-
-            for (std::uint32_t seed = 1; seed <= 20; ++seed)
-            {
-                req.seed = seed;
-                Result const r = Plan(req);
-                ASSERT_EQ(Kind::Ok, r.kind) << r.detail;
-                for (Slot const& s : r.slots)
-                {
-                    EXPECT_GE(s.level, c.lo);
-                    EXPECT_LE(s.level, c.hi);
-                }
-            }
-        }
-    }
-
-    TEST(DcBgQueueFillPlanner, ZeroSpreadMirrorsThePlayer)
+    TEST(DcBgQueueFillPlanner, LevelsStayInTheBracketAndHalfLifeZeroMirrorsTheAverage)
     {
         Request req = SoloAt80(kWS);
         req.bracketMinLevel = 30;
         req.bracketMaxLevel = 39;
-        req.playerLevel = 34;
-        req.levelSpread = 0;
-        Result const r = Plan(req);
-        ASSERT_EQ(Kind::Ok, r.kind) << r.detail;
-        for (Slot const& s : r.slots)
+        req.centerLevel = 34;
+        for (std::uint32_t seed = 1; seed <= 20; ++seed)
+        {
+            req.seed = seed;
+            Result const r = Plan(req);
+            ASSERT_EQ(Kind::Ok, r.kind) << r.detail;
+            for (Slot const& s : r.slots)
+            {
+                EXPECT_GE(s.level, 30u);
+                EXPECT_LE(s.level, 39u);
+            }
+        }
+        req.levelHalfLife = 0;
+        for (Slot const& s : Plan(req).slots)
             EXPECT_EQ(34u, s.level);
     }
 
@@ -388,11 +358,12 @@ namespace
             Request req = SoloAt80(kAV, seed);
             req.bracketMinLevel = 51;
             req.bracketMaxLevel = 60;
-            req.playerLevel = 51;  // window 51-53
+            req.centerLevel = 51;
             Result const r = Plan(req);
             ASSERT_EQ(Kind::Ok, r.kind) << r.detail;
             for (Slot const& s : r.slots)
-                EXPECT_NE(CLASS_DEATH_KNIGHT, s.classId) << "level " << s.level;
+                if (s.level < 55)
+                    EXPECT_NE(CLASS_DEATH_KNIGHT, s.classId) << "level " << s.level;
         }
     }
 
@@ -415,7 +386,7 @@ namespace
             Request req = SoloAt80(kAV, seed);
             req.bracketMinLevel = 51;
             req.bracketMaxLevel = 60;
-            req.playerLevel = 55;
+            req.centerLevel = 55;
             Result const r = Plan(req);
             ASSERT_EQ(Kind::Ok, r.kind) << r.detail;
             for (Slot const& s : r.slots)

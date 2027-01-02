@@ -2001,15 +2001,20 @@ DungeonClear.BgQueueFill.MaxConcurrent = 2
 DungeonClear.BgQueueFill.HealersPerSide = 0
 
 #
-#    DungeonClear.BgQueueFill.LevelSpread
-#        Bots are levelled within this many levels of the queuing player,
-#        clamped to the player's bracket, so a 24 in the 20-29 bracket plays
-#        against 22-26s. The level-80 bracket is always 80.
-#
-#        Default: 2
+#    DungeonClear.BgQueueFill.LevelHalfLife
+#        Each new bot's level is drawn from the whole bracket around the average level of the human players: a level this many away is half as likely as the average. 0 = every bot at the average. The level-80 bracket is always 80.
+#        Default: 1.5
 #
 
-DungeonClear.BgQueueFill.LevelSpread = 2
+DungeonClear.BgQueueFill.LevelHalfLife = 1.5
+
+#
+#    DungeonClear.BgQueueFill.LevelFlex
+#        A world bot takes a seat only within this many levels of the level rolled for it; otherwise a pool bot is made at that level.
+#        Default: 1
+#
+
+DungeonClear.BgQueueFill.LevelFlex = 1
 
 #
 #    DungeonClear.BgQueueFill.MinPlayerLevel
@@ -2083,19 +2088,29 @@ DungeonClear.BgQueueFill.WorldBotChance = 75
 
 #
 #    DungeonClear.BgQueueFill.GearTiers
-#        1 = gear pool bots by the random bots' tiers 1 to 5 (Playerbots.TofuGearTiers.Weights and Tier1 to Tier5, also used while TofuGearTiers.Enable is 0), in place of GearIlvl and GearQuality.
+#        1 = each new bot gets a gear tier from 1 to 9 (Playerbots.TofuGearTiers.Tier1 to Tier9) drawn around the tier the human players' worn gear amounts to, with professions and, from tier 7 below level 80, heirlooms. World bots wear what they own: the one closest to the rolled tier takes the seat. 0 = GearIlvl and GearQuality.
 #        Default: 1
 #
 
 DungeonClear.BgQueueFill.GearTiers = 1
 
 #
-#    DungeonClear.BgQueueFill.GearEqualizer
-#        1 = each new pool bot's tier leans high when its side has the lower average item level and low when it has the higher one (everyone on the side counts, players too). 0 = plain rolls. Needs GearTiers = 1.
+#    DungeonClear.BgQueueFill.GearTierSpread
+#        Standard deviation, in tiers, of one bot's tier around its side's.
+#        Default: 1.2
+#
+#    DungeonClear.BgQueueFill.GearTeamSpread
+#        Standard deviation, in tiers, of the shift rolled once per side and match: some matches the players are stronger, some the enemy.
+#        Default: 0.5
+#
+#    DungeonClear.BgQueueFill.GearTierBias
+#        Added to every bot's tier. Raise it when the bots are too weak for the players, lower it when too strong.
 #        Default: 0
 #
 
-DungeonClear.BgQueueFill.GearEqualizer = 0
+DungeonClear.BgQueueFill.GearTierSpread = 1.2
+DungeonClear.BgQueueFill.GearTeamSpread = 0.5
+DungeonClear.BgQueueFill.GearTierBias = 0
 
 #
 #    DungeonClear.BgQueueFill.GradualFill

@@ -85,10 +85,11 @@ namespace DcBgQueueFillPlanner
         // lands inside it, or it would queue into a different bracket.
         std::uint32_t bracketMinLevel = 0;
         std::uint32_t bracketMaxLevel = 0;
-        std::uint32_t playerLevel = 0;
-        // Bots are drawn within this many levels of the player, clamped to the
-        // bracket — a fair match, not a mirror of the player's level.
-        std::uint32_t levelSpread = 2;
+        // The average level of the human players. Each bot's level is drawn from the
+        // whole bracket, the levels around this one the most often
+        // (TofuBgFillRules::RollLevel).
+        double centerLevel = 0.0;
+        double levelHalfLife = 1.5;
         // Healers per side; 0 = auto (one per kSeatsPerHealer seats of the
         // battleground's maximum, rounded up).
         std::uint32_t healersPerSide = 0;
@@ -137,11 +138,6 @@ namespace DcBgQueueFillPlanner
     // The healer quota the plan applies to one side of a `maxPerTeam` match
     // when `configured` is 0 (auto).
     std::uint32_t HealerQuota(std::uint32_t maxPerTeam, std::uint32_t configured);
-
-    // The [lo, hi] level window bots are drawn from: the player's level
-    // +/- levelSpread, clamped to the bracket. A player whose own level sits
-    // outside the bracket (it cannot, via the join handler) is clamped first.
-    std::pair<std::uint32_t, std::uint32_t> LevelWindow(Request const& req);
 
     // Death knights only at or above the level their kit starts at. A
     // battleground bracket has no expansion to gate on — a level-55 death

@@ -51,7 +51,7 @@ namespace DcBotProvisioning
     // inherit the Playerbots.AutoGear* server settings, which is what the
     // factory itself does with a 0).
     //
-    // Tofu: `tofuTier` 1 to 5 gears the bot by that random-bot gear tier (TofuGearTiers in the playerbots fork) in
+    // Tofu: `tofuTier` 1 to 9 gears the bot by that random-bot gear tier (TofuGearTiers in the playerbots fork) in
     // place of the ceiling, enchants included or not as the tier says. 0 = no tier.
     void Roll(Player* bot, std::uint32_t level, std::uint32_t quality,
               std::uint32_t gearScoreLimit, int specNo, std::uint32_t tofuTier = 0);

@@ -6,6 +6,7 @@
 #include "BgQueueFill/DcBgQueueFillJob.h"
 
 #include <algorithm>
+#include <cmath>
 #include <ctime>
 #include <functional>
 #include <utility>
@@ -470,11 +471,15 @@ void DcBgQueueFillJob::TickPlanning()
     req.maxPerTeam = _maxPerTeam;
     req.bracketMinLevel = _bracketMinLevel;
     req.bracketMaxLevel = _bracketMaxLevel;
-    req.playerLevel = _level;
-    req.levelSpread = DcSettings::GetUInt(ObjectGuid::Empty, "BgQueueFill.LevelSpread");
+    ReadHumans();
+    req.centerLevel = _humanLevel;
+    req.levelHalfLife = DcSettings::GetFloat(ObjectGuid::Empty, "BgQueueFill.LevelHalfLife");
     req.healersPerSide = DcSettings::GetUInt(ObjectGuid::Empty, "BgQueueFill.HealersPerSide");
     req.playerTeam = _team;
     req.seed = _seed;
+    // Some matches the players are the stronger side, some the enemy.
+    for (double& shift : _teamTierShift)
+        shift = TofuBgFillRules::RollNormal(_drawState) * DcSettings::GetFloat(ObjectGuid::Empty, "BgQueueFill.GearTeamSpread");
 
     BattlegroundQueue& queue =
         sBattlegroundMgr->GetBattlegroundQueue(BattlegroundQueueTypeId(_queueTypeId));
@@ -521,13 +526,12 @@ void DcBgQueueFillJob::TickPlanning()
             ++healers[s.team];
     }
 
-    auto const [lo, hi] = DcBgQueueFillPlanner::LevelWindow(req);
     LOG_INFO("playerbots.dungeonclear",
-             "BGQUEUEFILL {} plan: {} bracket {}-{}, {}v{} (pops at {}), levels {}-{}; Alliance {} "
+             "BGQUEUEFILL {} plan: {} bracket {}-{}, {}v{} (pops at {}), humans level {:.1f} tier {:.1f}, team tier shift A{:+.1f} H{:+.1f}; Alliance {} "
              "present + {} in flight, +{} bot(s) ({} start-critical, {} healers); Horde {} present "
              "+ {} in flight, +{} bot(s) ({} start-critical, {} healers); shortfall A{} H{} (seed {})",
              _id, BgName(_bgTypeId), _bracketMinLevel, _bracketMaxLevel, req.maxPerTeam, req.maxPerTeam,
-             _minPerTeam, lo, hi, req.sides[0].humansQueued, req.sides[0].botsInFlight,
+             _minPerTeam, _humanLevel, _humanTier, _teamTierShift[0], _teamTierShift[1], req.sides[0].humansQueued, req.sides[0].botsInFlight,
              plan.planned[0], critical[0], healers[0], req.sides[1].humansQueued,
              req.sides[1].botsInFlight, plan.planned[1], critical[1], healers[1],
              plan.shortfall[0], plan.shortfall[1], _seed);
@@ -539,7 +543,6 @@ void DcBgQueueFillJob::TickPlanning()
     spec.quality = DcSettings::GetUInt(ObjectGuid::Empty, "BgQueueFill.GearQuality");
     DcTestGearTiers::Resolved const gear = DcTestGearTiers::Resolve(
         spec, DC_PB_CONFIG(AutoGearScoreLimit, autoGearScoreLimit), DC_PB_CONFIG(AutoGearQualityLimit, autoGearQualityLimit));
-    _gearIlvl = gear.ilvl;
     _gearQuality = gear.quality;
     _gearScoreLimit = gear.ilvl == 0 ? 0 : PlayerbotFactory::CalcMixedGearScore(gear.ilvl, gear.quality);
 
@@ -861,26 +864,14 @@ bool DcBgQueueFillJob::TickSlotProvisioning(std::size_t i)
     if (!DcProvisionBudget::Take())
         return true;
 
-    // Tofu: by gear tier. The sides are weighed now, with everyone geared so far.
-    std::uint32_t tier = 0;
-    if (DcSettings::GetBool(ObjectGuid::Empty, "BgQueueFill.GearTiers"))
-    {
-        bool const equalize = DcSettings::GetBool(ObjectGuid::Empty, "BgQueueFill.GearEqualizer");
-        double const own = equalize ? SideItemLevel(slot.plan.team) : 0.0;
-        double const other = equalize ? SideItemLevel(slot.plan.team ^ 1) : 0.0;
-        tier = TofuBgFillRules::PickTier(TofuGearTiers::Weights(), equalize, own, other, _drawState);
-        LOG_DEBUG("playerbots.dungeonclear", "BGQUEUEFILL {} {} gets gear tier {} (own side {:.0f}, other side {:.0f})",
-                  _id, bot->GetName(), tier, own, other);
-    }
+    DcBotProvisioning::Roll(bot, slot.plan.level, _gearQuality, _gearScoreLimit, specNo, slot.tier);
 
-    DcBotProvisioning::Roll(bot, slot.plan.level, _gearQuality, _gearScoreLimit, specNo, tier);
-
-    LOG_DEBUG("playerbots.dungeonclear",
-              "BGQUEUEFILL {} provisioned {} ({} {} {} {}, level {}, gear <= ilvl {})", _id,
+    LOG_INFO("playerbots.dungeonclear",
+              "BGQUEUEFILL {} provisioned {} ({} {} {} {}, level {}, tier {}, item level {:.0f})", _id,
               bot->GetName(), DcBgQueueFillPlanner::TeamName(slot.plan.team),
               DcBotProvisioning::ClassToken(slot.plan.classId),
               specNo >= 0 ? pickedSpec : std::string("(random)"), slot.plan.role, bot->GetLevel(),
-              _gearIlvl ? std::to_string(_gearIlvl) : std::string("unlimited"));
+              slot.tier, bot->GetAverageItemLevel());
 
     EnterSlotStage(slot, SlotStage::Sanitizing);
     return true;
@@ -1216,8 +1207,9 @@ void DcBgQueueFillJob::MaybeTopUp(Battleground* bg)
     req.maxPerTeam = max;
     req.bracketMinLevel = _bracketMinLevel;
     req.bracketMaxLevel = _bracketMaxLevel;
-    req.playerLevel = _level;
-    req.levelSpread = DcSettings::GetUInt(ObjectGuid::Empty, "BgQueueFill.LevelSpread");
+    ReadHumans();
+    req.centerLevel = _humanLevel;
+    req.levelHalfLife = DcSettings::GetFloat(ObjectGuid::Empty, "BgQueueFill.LevelHalfLife");
     req.healersPerSide = DcSettings::GetUInt(ObjectGuid::Empty, "BgQueueFill.HealersPerSide");
     req.playerTeam = _team;
     req.seed = _seed ^ 0x9e3779b9u;
@@ -1266,12 +1258,7 @@ void DcBgQueueFillJob::MaybeTopUp(Battleground* bg)
         return;
     }
 
-    for (DcBgQueueFillPlanner::Slot const& s : plan.slots)
-    {
-        Slot slot;
-        slot.plan = s;
-        _slots.push_back(slot);
-    }
+    AppendSlots(plan.slots);  // Tofu: rolls tiers and seats volunteers
     _minPerTeam = req.minPerTeam;
     _maxPerTeam = max;
 
@@ -1354,6 +1341,35 @@ std::string DcBgQueueFillJob::StatusLine() const
 
 // ---- Tofu: world bots, tiers, and gradual even growth --------------------------------------------------------------
 
+namespace
+{
+    // The gear tier a character's worn items amount to (TofuBgFillRules::TierOfGear).
+    double GearTierOf(Player* player)
+    {
+        std::vector<TofuBgFillRules::Worn> worn;
+        for (std::uint8_t s = EQUIPMENT_SLOT_START; s < EQUIPMENT_SLOT_END; ++s)
+        {
+            if (s == EQUIPMENT_SLOT_BODY || s == EQUIPMENT_SLOT_TABARD)
+                continue;
+            TofuBgFillRules::Worn entry;
+            entry.mayBeEmpty = s == EQUIPMENT_SLOT_HEAD || s == EQUIPMENT_SLOT_NECK || s == EQUIPMENT_SLOT_FINGER1 ||
+                               s == EQUIPMENT_SLOT_FINGER2 || s == EQUIPMENT_SLOT_TRINKET1 || s == EQUIPMENT_SLOT_TRINKET2 ||
+                               s == EQUIPMENT_SLOT_OFFHAND || s == EQUIPMENT_SLOT_RANGED;
+            if (Item* const item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, s))
+            {
+                ItemTemplate const* const proto = item->GetTemplate();
+                entry.empty = false;
+                entry.quality = proto->Quality;
+                entry.itemLevel = proto->ItemLevel;
+                entry.requiredLevel = proto->RequiredLevel;
+                entry.enchanted = item->GetEnchantmentId(PERM_ENCHANTMENT_SLOT) != 0;
+            }
+            worn.push_back(entry);
+        }
+        return TofuBgFillRules::TierOfGear(player->GetLevel(), worn);
+    }
+}
+
 bool DcBgQueueFillJob::IsFreeWorldBot(Player* bot) const
 {
     if (!bot || !bot->IsInWorld() || bot->IsBeingTeleported() || !GET_PLAYERBOT_AI(bot) ||
@@ -1411,17 +1427,42 @@ bool DcBgQueueFillJob::SeatVolunteer(Slot& slot)
     if (side.empty())
         return false;
 
+    // Only a world bot near the rolled level takes the seat, the one whose gear is closest to the rolled tier first, a
+    // healer for a healer seat before anyone else. No such bot: a class bot is made at that level.
     bool const healer = std::string(slot.plan.role) == "heal";
-    auto it = std::find_if(side.begin(), side.end(), [healer](ObjectGuid guid)
-                           { return PlayerbotAI::IsHeal(ObjectAccessor::FindPlayer(guid)) == healer; });
+    std::uint32_t flex = DcSettings::GetUInt(ObjectGuid::Empty, "BgQueueFill.LevelFlex");
+    // Volunteers were counted as seats: with no class bot left for this one, any level takes it.
+    std::size_t const poolSeats = 1 + std::count_if(_slots.begin(), _slots.end(), [&slot](Slot const& other) {
+        return !other.world && !other.guid && other.plan.team == slot.plan.team && other.stage != SlotStage::Dropped; });
+    if (DcPoolBots::CountFree(slot.plan.team == DcBgQueueFillPlanner::kTeamAlliance, nullptr) < poolSeats)
+        flex = DEFAULT_MAX_LEVEL;
+    auto it = side.end();
+    double best = 0.0;
+    for (auto candidate = side.begin(); candidate != side.end(); ++candidate)
+    {
+        Player* const player = ObjectAccessor::FindPlayer(*candidate);
+        std::uint32_t const level = player->GetLevel();
+        std::uint32_t const gap = level > slot.plan.level ? level - slot.plan.level : slot.plan.level - level;
+        if (gap > flex)
+            continue;
+        double const distance = (PlayerbotAI::IsHeal(player) == healer ? 0.0 : 100.0) + gap +
+                                (slot.tier ? std::abs(GearTierOf(player) - slot.tier) : 0.0);
+        if (it == side.end() || distance < best)
+        {
+            it = candidate;
+            best = distance;
+        }
+    }
     if (it == side.end())
-        it = side.begin();
+        return false;
 
     Player* const bot = ObjectAccessor::FindPlayer(*it);
     slot.world = true;
     slot.guid = *it;
     slot.name = bot->GetName();
     slot.stage = SlotStage::Queueing;  // nothing to log in, move, or gear
+    LOG_INFO("playerbots.dungeonclear", "BGQUEUEFILL {} seated world bot {} ({}, level {}, tier {}, item level {:.0f}; asked level {}, tier {})", _id, slot.name,
+             DcBgQueueFillPlanner::TeamName(slot.plan.team), bot->GetLevel(), std::lround(GearTierOf(bot)), bot->GetAverageItemLevel(), slot.plan.level, slot.tier);
     side.erase(it);
     return true;
 }
@@ -1433,6 +1474,9 @@ void DcBgQueueFillJob::AppendSlots(std::vector<DcBgQueueFillPlanner::Slot> const
     {
         Slot slot;
         slot.plan = p;
+        if (DcSettings::GetBool(ObjectGuid::Empty, "BgQueueFill.GearTiers"))
+            slot.tier = TofuBgFillRules::RollTier(_humanTier + _teamTierShift[p.team] + DcSettings::GetFloat(ObjectGuid::Empty, "BgQueueFill.GearTierBias"),
+                                                  DcSettings::GetFloat(ObjectGuid::Empty, "BgQueueFill.GearTierSpread"), _drawState);
         if (SeatVolunteer(slot))
             ++world;
         _slots.push_back(slot);
@@ -1448,8 +1492,10 @@ void DcBgQueueFillJob::ReplaceWorldBot(Slot& slot, std::string const& reason)
              reason);
     ObjectGuid const old = slot.guid;
     DcBgQueueFillPlanner::Slot const plan = slot.plan;
+    std::uint32_t const tier = slot.tier;
     slot = Slot{};
     slot.plan = plan;
+    slot.tier = tier;
     if (old)
         DcBgQueueFillManager::Instance().ReleaseBot(old, false, false, _id);
 }
@@ -1532,8 +1578,9 @@ void DcBgQueueFillJob::TickGrowth(std::uint32_t diff)
     req.maxPerTeam = next.size;
     req.bracketMinLevel = _bracketMinLevel;
     req.bracketMaxLevel = _bracketMaxLevel;
-    req.playerLevel = _level;
-    req.levelSpread = DcSettings::GetUInt(ObjectGuid::Empty, "BgQueueFill.LevelSpread");
+    ReadHumans();
+    req.centerLevel = _humanLevel;
+    req.levelHalfLife = DcSettings::GetFloat(ObjectGuid::Empty, "BgQueueFill.LevelHalfLife");
     req.healersPerSide = DcSettings::GetUInt(ObjectGuid::Empty, "BgQueueFill.HealersPerSide");
     req.playerTeam = _team;
     req.seed = NextRand(_drawState);
@@ -1560,66 +1607,51 @@ void DcBgQueueFillJob::TickGrowth(std::uint32_t diff)
     AppendSlots(plan.slots);
 }
 
-namespace
+void DcBgQueueFillJob::ReadHumans()
 {
-    // Average over the 17 slots that hold stats. A two-hander counts for the empty off hand, and an heirloom, whose own
-    // item level is 1, as a blue item of the wearer's level (level + 5).
-    double WornItemLevel(Player* player)
-    {
-        double sum = 0.0;
-        for (std::uint8_t s = EQUIPMENT_SLOT_START; s < EQUIPMENT_SLOT_END; ++s)
-        {
-            if (s == EQUIPMENT_SLOT_BODY || s == EQUIPMENT_SLOT_TABARD)
-                continue;
-            Item* const item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, s);
-            if (!item)
-                continue;
-            ItemTemplate const* const proto = item->GetTemplate();
-            double const level = proto->Quality == ITEM_QUALITY_HEIRLOOM ? player->GetLevel() + 5 : proto->ItemLevel;
-            sum += level;
-            if (s == EQUIPMENT_SLOT_MAINHAND && proto->InventoryType == INVTYPE_2HWEAPON &&
-                !player->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_OFFHAND))
-                sum += level;
-        }
-        return sum / 17.0;
-    }
-}
-
-double DcBgQueueFillJob::SideItemLevel(std::uint8_t side) const
-{
-    double sum = 0.0;
+    double levels = 0.0;
+    double tiers = 0.0;
     std::uint32_t n = 0;
+    GuidSet seen;
     auto const add = [&](Player* player)
     {
-        if (!player || !player->IsInWorld())
+        if (!player || !player->IsInWorld() || HoldsBot(player->GetGUID()))
             return;
-        sum += WornItemLevel(player);
+        PlayerbotAI* const ai = GET_PLAYERBOT_AI(player);
+        if ((ai && !IsSelfBot(player)) || !seen.insert(player->GetGUID()).second)
+            return;
+        levels += player->GetLevel();
+        tiers += GearTierOf(player);
         ++n;
     };
 
-    // Bots of this fill that wear their final gear.
-    for (Slot const& slot : _slots)
-        if (slot.plan.team == side && slot.guid && slot.stage != SlotStage::Dropped &&
-            (slot.world || slot.stage == SlotStage::Sanitizing || slot.stage == SlotStage::Queueing ||
-             slot.stage == SlotStage::Queued))
-            add(ObjectAccessor::FindPlayer(slot.guid));
-
-    // Everyone else: in the match, or waiting in the queue before it exists.
     if (Battleground* const bg = FindPlayersBattleground())
     {
         for (auto const& [guid, player] : bg->GetPlayers())
-            if (player && player->GetBgTeamId() == TeamId(side) && !HoldsBot(guid))
-                add(player);
+            add(player);
     }
     else
     {
         BattlegroundQueue& queue = sBattlegroundMgr->GetBattlegroundQueue(BattlegroundQueueTypeId(_queueTypeId));
-        for (GroupQueueInfo const* group : queue.m_QueuedGroups[_bracketId][BG_QUEUE_NORMAL_ALLIANCE + side])
-            for (ObjectGuid const& guid : group->Players)
-                if (!HoldsBot(guid))
+        for (std::uint8_t side = 0; side < DcBgQueueFillPlanner::kTeams; ++side)
+            for (GroupQueueInfo const* group : queue.m_QueuedGroups[_bracketId][BG_QUEUE_NORMAL_ALLIANCE + side])
+                for (ObjectGuid const& guid : group->Players)
                     add(ObjectAccessor::FindPlayer(guid));
     }
-    return n ? sum / n : 0.0;
+
+    // Nobody found: keep the last reading, or the queuing player alone.
+    if (!n)
+        add(ObjectAccessor::FindPlayer(_playerGuid));
+    if (n)
+    {
+        _humanLevel = levels / n;
+        _humanTier = tiers / n;
+    }
+    else if (_humanLevel <= 0.0)
+    {
+        _humanLevel = _level;
+        _humanTier = 3.0;
+    }
 }
 
 bool DcBgQueueFillJob::HandOver()

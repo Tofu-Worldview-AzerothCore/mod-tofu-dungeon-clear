@@ -53,42 +53,44 @@ TEST(DcTofuBgFillRules, RandomMatchIsRaisedToTheRolledMapsMinimumAtOnce)
     EXPECT_FALSE(g.grew);
 }
 
-namespace
+TEST(DcTofuBgFillRules, LevelsCenterOnThePlayersAndKeepTheWholeBracket)
 {
-    std::array<double, 6> Shares(bool equalize, double own, double other)
+    std::uint32_t state = 99;
+    std::array<double, 20> share{};
+    for (int i = 0; i < 100000; ++i)
+        share[RollLevel(10, 19, 19, 1.5, state)] += 1 / 100000.0;
+    EXPECT_NEAR(share[19], 0.374, 0.01);
+    EXPECT_NEAR(share[18], 0.235, 0.01);
+    EXPECT_GT(share[10], 0.002);
+    EXPECT_EQ(RollLevel(10, 19, 15, 0, state), 15u);
+}
+
+TEST(DcTofuBgFillRules, TiersAreNormalAroundTheCenterAndClipped)
+{
+    std::uint32_t state = 5;
+    double sum = 0;
+    for (int i = 0; i < 50000; ++i)
     {
-        std::uint32_t state = 99;
-        std::array<double, 6> out{};
-        for (int i = 0; i < 50000; ++i)
-            out[PickTier({7, 24, 38, 24, 7}, equalize, own, other, state)] += 1 / 50000.0;
-        return out;
+        std::uint32_t const tier = RollTier(5, 1.2, state);
+        ASSERT_GE(tier, 1u);
+        ASSERT_LE(tier, 9u);
+        sum += tier;
     }
+    EXPECT_NEAR(sum / 50000, 5.0, 0.05);
+    EXPECT_EQ(RollTier(20, 0, state), 9u);
 }
 
-TEST(DcTofuBgFillRules, TiersFollowTheWeightsWithTheEqualizerOff)
+TEST(DcTofuBgFillRules, WornGearReadsAsATier)
 {
-    std::array<double, 6> const s = Shares(false, 100, 200);
-    EXPECT_NEAR(s[1], 0.07, 0.01);
-    EXPECT_NEAR(s[3], 0.38, 0.01);
-    EXPECT_NEAR(s[5], 0.07, 0.01);
-}
-
-TEST(DcTofuBgFillRules, EqualizerLeansTowardTheWeakerSide)
-{
-    std::array<double, 6> const weak = Shares(true, 180, 220);
-    std::array<double, 6> const strong = Shares(true, 220, 180);
-    EXPECT_GT(weak[5], 0.5);
-    EXPECT_LT(weak[1], 0.01);
-    EXPECT_GT(strong[1], 0.5);
-    EXPECT_LT(strong[5], 0.01);
-    // Even sides, and a side with nobody on it, roll plainly.
-    EXPECT_NEAR(Shares(true, 200, 200)[3], 0.38, 0.01);
-    EXPECT_NEAR(Shares(true, 200, 0)[3], 0.38, 0.01);
-}
-
-TEST(DcTofuBgFillRules, ATierWithNoWeightIsNeverPicked)
-{
-    std::uint32_t state = 3;
-    for (int i = 0; i < 5000; ++i)
-        EXPECT_NE(PickTier({10, 0, 10, 0, 0}, true, 100, 200, state), 2u);
+    Worn const empty;
+    Worn green{2, 20, 17, false, false, false};
+    Worn twink{7, 1, 0, true, false, false};
+    EXPECT_NEAR(TierOfGear(19, {green, green}), 3.0, 0.01);
+    EXPECT_NEAR(TierOfGear(19, {twink, twink}), 9.0, 0.01);
+    EXPECT_LT(TierOfGear(19, {green, empty}), 2.0);
+    Worn ring = empty;
+    ring.mayBeEmpty = true;
+    EXPECT_NEAR(TierOfGear(19, {green, ring}), 3.0, 0.01);
+    Worn icc{4, 264, 80, true, false, false};
+    EXPECT_EQ(TierOfGear(80, {icc}), 9.0);
 }

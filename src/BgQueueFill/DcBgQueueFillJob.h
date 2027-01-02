@@ -89,6 +89,7 @@ public:
         std::uint32_t invitedMs = 0;    // how long the current invite has gone unanswered
         std::uint32_t portRetryMs = 0;  // countdown to the next fallback accept
         bool world = false;             // Tofu: a random bot out of the world, not a pool character
+        std::uint32_t tier = 0;         // Tofu: the gear tier rolled for the seat, 0 without tiers
         bool entered = false;           // Tofu: has been inside the match
     };
 
@@ -180,8 +181,8 @@ private:
     void TickGrowth(std::uint32_t diff);
     // Everyone on `side` of `bg`: invited, inside, or a bot on its way.
     std::uint32_t CountSide(Battleground* bg, std::uint8_t side, std::uint32_t* healers) const;
-    // The average item level of `side` so far, 0 when nobody is on it.
-    double SideItemLevel(std::uint8_t side) const;
+    // Read the human players waiting or inside: their average level and gear tier, which new bots are rolled around.
+    void ReadHumans();
 
     void TickSlotClaiming(std::size_t i, std::uint32_t& loginsStarted);
     void TickSlotLoggingIn(Slot& slot);
@@ -221,6 +222,9 @@ private:
     ObjectGuid _playerGuid;
     std::string _playerName;
     std::uint32_t _level = 0;
+    double _humanLevel = 0.0;               // Tofu: average of the human players, set by ReadHumans
+    double _humanTier = 0.0;
+    double _teamTierShift[DcBgQueueFillPlanner::kTeams] = {0.0, 0.0};  // Tofu: one roll per side and match
     std::uint8_t _team = DcBgQueueFillPlanner::kTeamAlliance;
     bool _demoted = false;
 
@@ -241,7 +245,6 @@ private:
 
     std::uint32_t _gearQuality = 0;
     std::uint32_t _gearScoreLimit = 0;
-    std::uint32_t _gearIlvl = 0;
 
     std::uint32_t _seed = 0;
     std::uint32_t _drawState = 0;

@@ -105,8 +105,9 @@ namespace DcBotProvisioning
             // this second pass every spec-forced bot (i.e. every tank and healer in
             // a test run) fights with no enchants and empty sockets. Cheap relative
             // to Randomize, and it only touches what is currently equipped.
-            if (bot->GetLevel() >= DC_PB_CONFIG(MinEnchantingBotLevel, minEnchantingBotLevel) &&
-                (!tofuTier || TofuGearTiers::AllowsEnchants(tofuTier)))  // Tofu: low tiers get none
+            // Tofu: a tier has its own rule, which also enchants some below MinEnchantingBotLevel.
+            if (tofuTier ? TofuGearTiers::Enchants(bot, tofuTier)
+                         : bot->GetLevel() >= DC_PB_CONFIG(MinEnchantingBotLevel, minEnchantingBotLevel))
                 factory.ApplyEnchantAndGemsNew();
         }
         if (bot->getClass() == CLASS_HUNTER)
